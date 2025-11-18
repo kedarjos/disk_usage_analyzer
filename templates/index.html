@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Disk Usage Analyzer</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>💾</text></svg>">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-color: #3b82f6;
+            --primary-hover: #2563eb;
+            --secondary-color: #64748b;
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --danger-color: #ef4444;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        [data-theme="dark"] {
+            --primary-color: #60a5fa;
+            --primary-hover: #3b82f6;
+            --secondary-color: #94a3b8;
+            --success-color: #34d399;
+            --warning-color: #fbbf24;
+            --danger-color: #f87171;
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+        }
+
+        body {
+            background: var(--bg-color);
+            min-height: 100vh;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            color: var(--text-primary);
+        }
+
+        .main-container {
+            max-width: 100%;
+            padding: 1.5rem;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: all 0.3s ease;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1) rotate(180deg);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .theme-toggle i {
+            font-size: 1.5rem;
+            color: var(--text-primary);
+        }
+
+        .header-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+            padding: 1.5rem 2rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .header-card h1 {
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+            font-size: 1.75rem;
+        }
+
+        .header-card .text-muted {
+            color: var(--text-secondary) !important;
+            font-size: 0.95rem;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            height: 100%;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--primary-color);
+            transition: width 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+            border-color: var(--primary-color);
+        }
+
+        .stat-card:hover::before {
+            width: 8px;
+        }
+
+        .stat-icon {
+            font-size: 2.5rem;
+            color: var(--primary-color);
+            opacity: 0.8;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            margin: 0.5rem 0;
+            color: var(--text-primary);
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: 600;
+        }
+
+        .stat-card-directories {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        }
+
+        [data-theme="dark"] .stat-card-directories {
+            background: linear-gradient(135deg, #065f46 0%, #064e3b 100%);
+        }
+
+        .stat-card-directories .stat-icon,
+        .stat-card-directories .stat-value,
+        .stat-card-directories .stat-label {
+            color: #ffffff !important;
+        }
+
+        .stat-card-size {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+
+        [data-theme="dark"] .stat-card-size {
+            background: linear-gradient(135deg, #92400e 0%, #78350f 100%);
+        }
+
+        .stat-card-size .stat-icon,
+        .stat-card-size .stat-value,
+        .stat-card-size .stat-label {
+            color: #ffffff !important;
+        }
+
+        .explorer-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+            padding: 1.5rem 2rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .explorer-card h3 {
+            color: var(--text-primary);
+            font-weight: 700;
+            font-size: 1.25rem;
+        }
+
+        .breadcrumb {
+            background: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .breadcrumb-item a {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+
+        .breadcrumb-item a:hover {
+            color: var(--primary-hover);
+            text-decoration: underline;
+        }
+
+        .breadcrumb-item.active {
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        .file-list {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            transition: all 0.2s ease;
+            cursor: default;
+            background: var(--card-bg);
+        }
+
+        .file-item:hover {
+            background-color: var(--bg-color);
+        }
+
+        .file-item.directory {
+            cursor: pointer;
+        }
+
+        .file-item.directory:hover {
+            background-color: var(--bg-color);
+            transform: translateX(8px);
+            border-left: 3px solid var(--primary-color);
+            padding-left: calc(1rem - 3px);
+        }
+
+        .file-item:last-child {
+            border-bottom: none;
+        }
+
+        .file-icon {
+            font-size: 1.75rem;
+            margin-right: 1rem;
+            min-width: 2rem;
+            text-align: center;
+        }
+
+        .file-icon.directory {
+            color: var(--warning-color);
+        }
+
+        .file-icon.file {
+            color: var(--text-secondary);
+        }
+
+        .file-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+            word-break: break-word;
+        }
+
+        .file-meta {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .file-size {
+            font-weight: 600;
+            color: var(--text-primary);
+            min-width: 100px;
+            text-align: right;
+            font-size: 1rem;
+        }
+
+        .size-badge {
+            display: inline-block;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .size-large {
+            background-color: #fee2e2;
+            color: #dc2626;
+        }
+
+        .size-medium {
+            background-color: #fef3c7;
+            color: #d97706;
+        }
+
+        .size-small {
+            background-color: #dbeafe;
+            color: #2563eb;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+            border-color: var(--primary-color);
+            border-right-color: transparent;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-state i {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+            color: var(--text-secondary);
+        }
+
+        .back-button {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.6rem 1.25rem;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 1rem;
+        }
+
+        .back-button:hover {
+            background: var(--primary-hover);
+            transform: translateX(-4px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .back-button i {
+            margin-right: 0.5rem;
+        }
+
+        .current-path {
+            background: var(--bg-color);
+            border: 1px solid var(--border-color);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            margin-bottom: 1rem;
+            word-break: break-all;
+        }
+
+        @media (max-width: 768px) {
+            .stat-value {
+                font-size: 1.5rem;
+            }
+
+            .file-item {
+                flex-wrap: wrap;
+            }
+
+            .file-size {
+                width: 100%;
+                text-align: left;
+                margin-top: 0.5rem;
+            }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+            border-radius: 5px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+
+        .file-list {
+            max-height: 70vh;
+            overflow-y: auto;
+        }
+
+        /* Extension Analyzer Styles */
+        .extension-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        .extension-table thead th {
+            background: var(--primary-color);
+            color: white;
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s;
+        }
+
+        .extension-table thead th:hover {
+            background: var(--primary-hover);
+        }
+
+        .extension-table thead th .sort-indicator {
+            margin-left: 0.5rem;
+            font-size: 0.75rem;
+            opacity: 0.7;
+        }
+
+        .extension-table thead th:first-child {
+            border-radius: 8px 0 0 0;
+        }
+
+        .extension-table thead th:last-child {
+            border-radius: 0 8px 0 0;
+        }
+
+        .extension-table tbody tr {
+            cursor: pointer;
+            transition: all 0.2s;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--card-bg);
+        }
+
+        .extension-table tbody tr:hover {
+            background-color: var(--bg-color);
+            transform: scale(1.005);
+        }
+
+        .extension-table tbody tr.selected {
+            background-color: rgba(59, 130, 246, 0.1);
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .extension-table tbody td {
+            padding: 0.875rem 1rem;
+            color: var(--text-primary);
+        }
+
+        .extension-badge {
+            display: inline-block;
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+        }
+
+        .ext-code {
+            background-color: #e0e7ff;
+            color: #4338ca;
+        }
+
+        .ext-data {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+
+        .ext-media {
+            background-color: #fce7f3;
+            color: #be123c;
+        }
+
+        .ext-document {
+            background-color: #fef3c7;
+            color: #92400e;
+        }
+
+        .ext-archive {
+            background-color: #e7e5e4;
+            color: #44403c;
+        }
+
+        .ext-other {
+            background-color: #f3f4f6;
+            color: #4b5563;
+        }
+
+        .reset-button {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.6rem 1.25rem;
+            background: var(--danger-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-left: 0.5rem;
+        }
+
+        .reset-button:hover {
+            background: #dc2626;
+            transform: scale(1.05);
+            box-shadow: var(--shadow-md);
+        }
+
+        .reset-button i {
+            margin-right: 0.5rem;
+        }
+
+        .filter-info {
+            background: rgba(251, 191, 36, 0.1);
+            border: 1px solid var(--warning-color);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .filter-info.active {
+            display: flex;
+        }
+
+        .filter-text {
+            color: var(--warning-color);
+            font-weight: 600;
+        }
+
+        .extension-table-container {
+            max-height: 600px;
+            overflow-y: auto;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1.5rem;
+            padding: 0.5rem;
+            background: var(--bg-color);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        .tab-button {
+            padding: 0.75rem 1.5rem;
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: var(--text-secondary);
+            flex: 1;
+        }
+
+        .tab-button:hover {
+            background: var(--card-bg);
+            color: var(--text-primary);
+        }
+
+        .tab-button.active {
+            background: var(--primary-color);
+            color: white;
+            box-shadow: var(--shadow-sm);
+        }
+
+        /* Search Box Styles */
+        .search-container {
+            margin-bottom: 1.5rem;
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.75rem 1rem 0.75rem 3rem;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: all 0.2s;
+            background: var(--card-bg);
+            color: var(--text-primary);
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .search-box input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .search-box i {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+        }
+
+        .directory-group {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 0.75rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .directory-group:hover {
+            background: var(--bg-color);
+            border-color: var(--primary-color);
+            transform: translateX(8px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .directory-group-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .directory-path {
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 0.9rem;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .directory-stats {
+            display: flex;
+            gap: 1.5rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .directory-stats span {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+        }
+
+        .directory-group-body {
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border-color);
+            display: none;
+        }
+
+        .directory-group.expanded .directory-group-body {
+            display: block;
+        }
+
+        .directory-group.expanded {
+            box-shadow: var(--shadow-md);
+        }
+    </style>
+</head>
+<body>
+    <!-- Theme Toggle Button -->
+    <div class="theme-toggle" id="theme-toggle" onclick="toggleTheme()">
+        <i class="bi bi-moon-fill" id="theme-icon"></i>
+    </div>
+
+    <div class="container-fluid main-container">
+        <!-- Header -->
+        <div class="header-card">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="mb-2"><i class="bi bi-hdd-stack"></i> Disk Usage Analyzer</h1>
+                    <p class="text-muted mb-0" id="root-directory">Loading...</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <small class="text-muted d-block">Scan Time: <span id="scan-time">-</span>s</small>
+                    <small class="text-muted d-block">Updated: <span id="timestamp">-</span></small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="row mb-4">
+            <div class="col-md-4 mb-3">
+                <div class="stat-card">
+                    <i class="bi bi-file-earmark stat-icon"></i>
+                    <div class="stat-value" id="total-files">-</div>
+                    <div class="stat-label">Total Files</div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="stat-card stat-card-directories">
+                    <i class="bi bi-folder stat-icon"></i>
+                    <div class="stat-value" id="total-dirs">-</div>
+                    <div class="stat-label">Directories</div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="stat-card stat-card-size">
+                    <i class="bi bi-hdd stat-icon"></i>
+                    <div class="stat-value" id="total-size">-</div>
+                    <div class="stat-label">Total Size</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="explorer-card mb-4">
+            <div class="tab-buttons">
+                <button class="tab-button active" data-tab="explorer">
+                    <i class="bi bi-folder-open"></i> File Explorer
+                </button>
+                <button class="tab-button" data-tab="extensions">
+                    <i class="bi bi-file-code"></i> Extension Analysis
+                </button>
+            </div>
+        </div>
+
+        <!-- File Explorer Tab -->
+        <div class="explorer-card" id="explorer-tab">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3><i class="bi bi-folder-open"></i> File Explorer</h3>
+                <button class="reset-button" id="reset-btn" style="display: none;">
+                    <i class="bi bi-arrow-counterclockwise"></i> Reset Filter
+                </button>
+            </div>
+
+            <div class="search-container">
+                <div class="search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="search-input" placeholder="Search files, directories, or extensions..." />
+                </div>
+            </div>
+            
+            <div class="filter-info" id="filter-info">
+                <span class="filter-text" id="filter-text"></span>
+            </div>
+
+            <div id="navigation-area">
+                <button class="back-button" id="back-btn" style="display: none;">
+                    <i class="bi bi-arrow-left"></i> Back
+                </button>
+                <div class="current-path" id="current-path">-</div>
+            </div>
+
+            <div id="file-list-container">
+                <div class="loading">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3">Loading directory contents...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Extensions Tab -->
+        <div class="explorer-card" id="extensions-tab" style="display: none;">
+            <h3 class="mb-3"><i class="bi bi-file-code"></i> File Extensions Analysis</h3>
+            <p class="text-muted mb-3">Click any extension to see directory distribution and drill down</p>
+            
+            <div class="search-container">
+                <div class="search-box">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="extension-search-input" placeholder="Search extensions..." />
+                </div>
+            </div>
+
+            <div class="extension-table-container">
+                <table class="extension-table">
+                    <thead>
+                        <tr>
+                            <th onclick="sortExtensions('extension')">Extension <span class="sort-indicator" id="sort-extension"></span></th>
+                            <th onclick="sortExtensions('count')">File Count <span class="sort-indicator" id="sort-count"></span></th>
+                            <th onclick="sortExtensions('size')">Total Size <span class="sort-indicator" id="sort-size">↓</span></th>
+                            <th onclick="sortExtensions('average')">Average Size <span class="sort-indicator" id="sort-average"></span></th>
+                        </tr>
+                    </thead>
+                    <tbody id="extensions-body">
+                        <tr>
+                            <td colspan="4" class="text-center">
+                                <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                Loading extensions...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

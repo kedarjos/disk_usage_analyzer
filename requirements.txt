@@ -1,0 +1,9 @@
+Flask>=2.0.3
+Flask-Caching>=2.0.0
+# No additional dependencies required - uses Python standard library for:
+# - json (JSON parsing)
+# - pickle (data serialization)
+# - gzip (compression)
+# - sqlite3 (database)
+# - pathlib (path operations)
+# - concurrent.futures (parallel processing)

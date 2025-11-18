@@ -205,3 +205,44 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Virtual Environment
+venv/
+env/
+ENV/
+flask_env/
+.venv/
+
+# Cache and Generated Files
+cache/
+*.pkl
+*.pkl.gz
+*.db
+*.sqlite
+*.sqlite3
+
+# Report Files
+disk_usage_report.json
+disk_usage_report.txt
+disk_usage_report.csv
+disk_usage_report_*.json
+disk_usage_report_*.txt
+disk_usage_report_*.csv
+test_output.*
+my_custom_report.*
+*_report.*
+
+# Test Data
+test_dir/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Logs
+*.log
+
