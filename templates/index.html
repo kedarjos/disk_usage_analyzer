@@ -58,32 +58,72 @@
             padding: 1.5rem;
         }
 
-        .theme-toggle {
+        .theme-toggle-container {
             position: fixed;
             top: 1rem;
             right: 1rem;
             z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
             background: var(--card-bg);
+            padding: 0.5rem 1rem;
+            border-radius: 50px;
+            box-shadow: var(--shadow-md);
             border: 1px solid var(--border-color);
+        }
+
+        .theme-toggle-switch {
+            position: relative;
+            width: 52px;
+            height: 28px;
+            background: var(--border-color);
+            border-radius: 50px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .theme-toggle-switch:hover {
+            background: var(--secondary-color);
+        }
+
+        .theme-toggle-slider {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 22px;
+            height: 22px;
+            background: #ffffff;
             border-radius: 50%;
-            width: 48px;
-            height: 48px;
+            transition: transform 0.3s ease;
             display: flex;
             align-items: center;
             justify-content: center;
-            cursor: pointer;
-            box-shadow: var(--shadow-md);
-            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
         }
 
-        .theme-toggle:hover {
-            transform: scale(1.1) rotate(180deg);
-            box-shadow: var(--shadow-lg);
+        .theme-toggle-slider i {
+            font-size: 0.75rem;
+            color: #f59e0b;
         }
 
-        .theme-toggle i {
-            font-size: 1.5rem;
-            color: var(--text-primary);
+        [data-theme="dark"] .theme-toggle-switch {
+            background: var(--primary-color);
+        }
+
+        [data-theme="dark"] .theme-toggle-slider {
+            transform: translateX(24px);
+        }
+
+        [data-theme="dark"] .theme-toggle-slider i {
+            color: #1e293b;
+        }
+
+        .theme-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            user-select: none;
         }
 
         .header-card {
@@ -712,9 +752,14 @@
     </style>
 </head>
 <body>
-    <!-- Theme Toggle Button -->
-    <div class="theme-toggle" id="theme-toggle" onclick="toggleTheme()">
-        <i class="bi bi-moon-fill" id="theme-icon"></i>
+    <!-- Theme Toggle Switch -->
+    <div class="theme-toggle-container">
+        <span class="theme-label" id="theme-label">Light</span>
+        <div class="theme-toggle-switch" onclick="toggleTheme()">
+            <div class="theme-toggle-slider">
+                <i class="bi bi-sun-fill" id="theme-icon"></i>
+            </div>
+        </div>
     </div>
 
     <div class="container-fluid main-container">
@@ -723,7 +768,7 @@
             <div class="row align-items-center">
                 <div class="col-md-8">
                     <h1 class="mb-2"><i class="bi bi-hdd-stack"></i> Disk Usage Analyzer</h1>
-                    <p class="text-muted mb-0" id="root-directory">Loading...</p>
+                    <p class="text-muted mb-0" id="root-directory" style="font-size: 1.1rem; font-weight: 600;">Loading...</p>
                 </div>
                 <div class="col-md-4 text-end">
                     <small class="text-muted d-block">Scan Time: <span id="scan-time">-</span>s</small>
@@ -764,7 +809,7 @@
                     <i class="bi bi-folder-open"></i> File Explorer
                 </button>
                 <button class="tab-button" data-tab="extensions">
-                    <i class="bi bi-file-code"></i> Extension Analysis
+                    <i class="bi bi-file-code"></i> Analyze by file extensions
                 </button>
             </div>
         </div>

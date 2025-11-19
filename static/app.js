@@ -17,15 +17,18 @@ function toggleTheme() {
     const currentTheme = html.getAttribute('data-theme');
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
     const icon = document.getElementById('theme-icon');
+    const label = document.getElementById('theme-label');
     
     html.setAttribute('data-theme', newTheme);
     localStorage.setItem('theme', newTheme);
     
-    // Update icon
+    // Update icon and label
     if (newTheme === 'dark') {
-        icon.className = 'bi bi-sun-fill';
-    } else {
         icon.className = 'bi bi-moon-fill';
+        label.textContent = 'Dark';
+    } else {
+        icon.className = 'bi bi-sun-fill';
+        label.textContent = 'Light';
     }
 }
 
@@ -35,13 +38,16 @@ function initTheme() {
     const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const theme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
     const icon = document.getElementById('theme-icon');
+    const label = document.getElementById('theme-label');
     
     document.documentElement.setAttribute('data-theme', theme);
     
     if (theme === 'dark') {
-        icon.className = 'bi bi-sun-fill';
-    } else {
         icon.className = 'bi bi-moon-fill';
+        label.textContent = 'Dark';
+    } else {
+        icon.className = 'bi bi-sun-fill';
+        label.textContent = 'Light';
     }
 }
 
@@ -200,8 +206,24 @@ function navigateToDirectory(path) {
 // Go back to previous directory
 function goBack() {
     if (pathHistory.length > 0) {
-        const previousPath = pathHistory.pop();
-        loadDirectory(previousPath);
+        const previous = pathHistory.pop();
+        
+        if (typeof previous === 'string') {
+            // Old-style: just a path string
+            loadDirectory(previous);
+        } else if (previous.type === 'extension-overview') {
+            // Go back to extension overview
+            loadDirectoryGroups(previous.extension);
+        } else if (previous.type === 'extension-directory') {
+            // Go back to previous directory in extension filter
+            loadExtensionDirectory(previous.extension, previous.path);
+        } else {
+            // Default: normal directory navigation
+            loadDirectory(previous);
+        }
+    } else {
+        // No history - go back to main view (reset filter)
+        resetFilter();
     }
 }
 
@@ -334,6 +356,9 @@ function filterByExtension(extension) {
     });
     document.querySelector(`tr[data-extension="${extension}"]`)?.classList.add('selected');
     
+    // Reset path history for extension filtering
+    pathHistory = [];
+    
     // Load directory groups for extension
     loadDirectoryGroups(extension);
 }
@@ -366,7 +391,7 @@ async function loadDirectoryGroups(extension) {
     }
 
     document.getElementById('current-path').textContent = `Extension: ${extension} - ${extData.file_count} files in ${extData.directories.length} directories`;
-    document.getElementById('back-btn').style.display = 'none';
+    document.getElementById('back-btn').style.display = 'inline-flex';
 
     let html = '<div class="file-list">';
     
@@ -395,8 +420,118 @@ async function loadDirectoryGroups(extension) {
     container.innerHTML = html;
 }
 
-// Expand/collapse directory group
+// Expand/collapse directory group - navigate into directory with extension filter
 async function expandDirectoryGroup(event, extension, encodedDirectory, index) {
+    event.stopPropagation();
+    const directory = decodeURIComponent(encodedDirectory);
+    
+    // Add current state to history
+    pathHistory.push({
+        type: 'extension-overview',
+        extension: extension
+    });
+    
+    // Load the directory with extension filter
+    loadExtensionDirectory(extension, directory);
+}
+
+// Load directory contents filtered by extension
+async function loadExtensionDirectory(extension, path = '') {
+    try {
+        console.log(`Loading extension directory: extension=${extension}, path=${path}`);
+        const container = document.getElementById('file-list-container');
+        container.innerHTML = `
+            <div class="loading">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-3">Loading directory contents...</p>
+            </div>
+        `;
+        
+        const url = `/api/extension-directory/${encodeURIComponent(extension)}?path=${encodeURIComponent(path)}`;
+        console.log(`Fetching: ${url}`);
+        const response = await fetch(url);
+        const data = await response.json();
+        console.log(`Response data:`, data);
+        
+        currentPath = data.path;
+        document.getElementById('current-path').textContent = `${extension} files in: ${data.path || '/'}`;
+        document.getElementById('filter-text').textContent = `Extension: ${extension}`;
+        
+        // Show back button
+        document.getElementById('back-btn').style.display = 'inline-flex';
+        
+        console.log(`Found ${data.children.length} children`);
+        if (data.children.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <i class="bi bi-inbox"></i>
+                    <p>No ${extension} files in this directory</p>
+                </div>
+            `;
+            return;
+        }
+        
+        let html = '<div class="file-list">';
+        
+        data.children.forEach(item => {
+            const isDir = item.type === 'directory';
+            const icon = isDir ? 'bi-folder-fill' : 'bi-file-earmark-text';
+            const iconClass = isDir ? 'directory' : 'file';
+            const itemClass = isDir ? 'file-item directory' : 'file-item';
+            
+            let metaInfo = '';
+            if (isDir) {
+                metaInfo = `${item.file_count} ${extension} files`;
+            } else {
+                metaInfo = 'File';
+            }
+            
+            const clickHandler = isDir ? `onclick="navigateToExtensionDirectory('${extension}', '${item.path}')"` : '';
+            
+            html += `
+                <div class="${itemClass}" ${clickHandler}>
+                    <div class="file-icon ${iconClass}">
+                        <i class="bi ${icon}"></i>
+                    </div>
+                    <div class="file-info">
+                        <div class="file-name">${item.name}</div>
+                        <div class="file-meta">${metaInfo}</div>
+                    </div>
+                    <div class="file-size">
+                        ${formatSizeBadge(item.size_mb)}
+                    </div>
+                </div>
+            `;
+        });
+        
+        html += '</div>';
+        container.innerHTML = html;
+        
+    } catch (error) {
+        console.error('Error loading extension directory:', error);
+        document.getElementById('file-list-container').innerHTML = `
+            <div class="empty-state">
+                <i class="bi bi-exclamation-triangle"></i>
+                <p>Error loading directory contents</p>
+            </div>
+        `;
+    }
+}
+
+// Navigate to directory within extension filter
+function navigateToExtensionDirectory(extension, path) {
+    pathHistory.push({
+        type: 'extension-directory',
+        extension: extension,
+        path: currentPath
+    });
+    loadExtensionDirectory(extension, path);
+}
+
+// Old expand function - keeping for backwards compatibility but now unused
+async function expandDirectoryGroupOld(event, extension, encodedDirectory, index) {
     event.stopPropagation();
     const group = event.currentTarget.closest('.directory-group');
     const body = document.getElementById(`dir-group-${index}`);

@@ -459,6 +459,111 @@ class DiskDataProcessor:
         # Sort by size descending
         files.sort(key=lambda x: x['size_bytes'], reverse=True)
         return files
+    
+    def get_extension_directory_contents(self, extension, path=''):
+        """Get directory contents filtered by a specific extension
+        
+        Shows subdirectories that contain files with the extension,
+        and files with that extension in the current directory.
+        
+        Args:
+            extension: File extension to filter by
+            path: Directory path to explore
+        """
+        if not self.tree:
+            return {'path': path, 'children': []}
+        
+        # Navigate to the requested path in the tree
+        node = self.tree
+        if path:
+            # Convert absolute path to relative path from root
+            root_dir = self.data['metadata'].get('root_directory', '')
+            print(f"DEBUG: Root dir: {root_dir}")
+            print(f"DEBUG: Requested path: {path}")
+            
+            if path.startswith(root_dir):
+                relative_path = path[len(root_dir):].lstrip(os.sep)
+            else:
+                relative_path = path
+            
+            print(f"DEBUG: Relative path: {relative_path}")
+            
+            # Navigate through the tree
+            if relative_path:
+                parts = Path(relative_path).parts
+                print(f"DEBUG: Path parts: {parts}")
+                for i, part in enumerate(parts):
+                    if part and part in node.get('children', {}):
+                        node = node['children'][part]
+                        print(f"DEBUG: Navigated to part {i}: {part}")
+                    else:
+                        print(f"DEBUG: Could not find part '{part}' in children. Available: {list(node.get('children', {}).keys())[:10]}")
+                        return {'path': path, 'children': [], 'extension': extension}
+        
+        children = []
+        
+        # Get immediate children (subdirectories and files)
+        for name, child in node.get('children', {}).items():
+            child_path = child.get('path', os.path.join(path, name) if path else name)
+            
+            if child['type'] == 'directory':
+                # Count files with this extension in this directory tree
+                ext_count, ext_size = self._count_extension_in_tree(child, extension)
+                
+                if ext_count > 0:
+                    children.append({
+                        'name': name,
+                        'path': child_path,
+                        'type': 'directory',
+                        'size_mb': ext_size,
+                        'file_count': ext_count,
+                        'dir_count': 0  # Will be calculated if needed
+                    })
+            else:
+                # Check if file has the extension
+                file_ext = Path(name).suffix.lower() if Path(name).suffix else '(no extension)'
+                if file_ext == extension:
+                    children.append({
+                        'name': name,
+                        'path': child_path,
+                        'type': 'file',
+                        'size_mb': child['size_mb']
+                    })
+        
+        # Sort: directories first, then by size
+        children.sort(key=lambda x: (x['type'] == 'file', -x['size_mb']))
+        
+        return {
+            'path': path,
+            'extension': extension,
+            'children': children
+        }
+    
+    def _count_extension_in_tree(self, node, extension):
+        """Recursively count files with extension in a directory tree
+        
+        Args:
+            node: Tree node to search
+            extension: Extension to count
+            
+        Returns:
+            Tuple of (file_count, total_size_mb)
+        """
+        count = 0
+        size = 0.0
+        
+        for name, child in node.get('children', {}).items():
+            if child['type'] == 'file':
+                file_ext = Path(name).suffix.lower() if Path(name).suffix else '(no extension)'
+                if file_ext == extension:
+                    count += 1
+                    size += child['size_mb']
+            elif child['type'] == 'directory':
+                child_count, child_size = self._count_extension_in_tree(child, extension)
+                count += child_count
+                size += child_size
+        
+        return count, size
 
 # Global data processor
 data_processor = None
@@ -504,6 +609,18 @@ def get_extension_files_route(extension):
         directory = request.args.get('directory')
         files = data_processor.get_extension_files(extension, directory)
         return jsonify({'files': files, 'count': len(files)})
+    return jsonify({'error': 'No data loaded'}), 404
+
+@app.route('/api/extension-directory/<extension>')
+@cache.cached(timeout=300, query_string=True)
+def get_extension_directory_route(extension):
+    """Get directory contents filtered by extension (for drilling down)"""
+    if data_processor:
+        path = request.args.get('path', '')
+        print(f"DEBUG: Extension directory request - extension: {extension}, path: {path}")
+        contents = data_processor.get_extension_directory_contents(extension, path)
+        print(f"DEBUG: Found {len(contents.get('children', []))} items")
+        return jsonify(contents)
     return jsonify({'error': 'No data loaded'}), 404
 
 @app.route('/api/reload')
