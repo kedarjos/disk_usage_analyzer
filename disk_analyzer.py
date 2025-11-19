@@ -229,27 +229,27 @@ class DiskAnalyzer:
         
         try:
             with open(output_file, 'w', encoding='utf-8') as f:
-            f.write("=" * 100 + "\n")
-            f.write(f"DISK USAGE REPORT\n")
-            f.write(f"Root Directory: {self.root_path}\n")
-            f.write(f"Total Items: {len(self.results)}\n")
-            f.write("=" * 100 + "\n\n")
-            
-            # Sort by size descending for easier reading
-            sorted_results = sorted(self.results, key=lambda x: x['size_bytes'], reverse=True)
-            
-            f.write(f"{'PATH':<80} {'TYPE':<12} {'SIZE (MB)':>12}\n")
-            f.write("-" * 100 + "\n")
-            
-            for item in sorted_results:
-                f.write(f"{item['path']:<80} {item['type']:<12} {item['size_mb']:>12.2f}\n")
-            
-            f.write("\n" + "=" * 100 + "\n")
-            total_mb = sum(item['size_mb'] for item in self.results if item['path'] == str(self.root_path))
-            f.write(f"TOTAL SIZE: {total_mb:.2f} MB\n")
-            f.write("=" * 100 + "\n")
-            
-            print(f"✓ Text report generated: {output_file}")
+                f.write("=" * 100 + "\n")
+                f.write(f"DISK USAGE REPORT\n")
+                f.write(f"Root Directory: {self.root_path}\n")
+                f.write(f"Total Items: {len(self.results)}\n")
+                f.write("=" * 100 + "\n\n")
+                
+                # Sort by size descending for easier reading
+                sorted_results = sorted(self.results, key=lambda x: x['size_bytes'], reverse=True)
+                
+                f.write(f"{'PATH':<80} {'TYPE':<12} {'SIZE (MB)':>12}\n")
+                f.write("-" * 100 + "\n")
+                
+                for item in sorted_results:
+                    f.write(f"{item['path']:<80} {item['type']:<12} {item['size_mb']:>12.2f}\n")
+                
+                f.write("\n" + "=" * 100 + "\n")
+                total_mb = sum(item['size_mb'] for item in self.results if item['path'] == str(self.root_path))
+                f.write(f"TOTAL SIZE: {total_mb:.2f} MB\n")
+                f.write("=" * 100 + "\n")
+                
+                print(f"✓ Text report generated: {output_file}")
         except (IOError, OSError, PermissionError) as e:
             print(f"ERROR: Failed to write text report to '{output_file}': {e}")
             raise
